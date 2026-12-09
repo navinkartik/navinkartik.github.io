@@ -508,10 +508,14 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
 .ltx_align_right  { text-align: right; }
 
 /* \parbox: ltx_align_center centers the BOX, not the lines inside it. Without this,
-   a parbox of running prose in a figure gets every line centered. */
+   a parbox of running prose in a figure gets every line centered.
+   max-width: LaTeXML turns \parbox{.95\textwidth} into a fixed width (411.9pt, ~550px),
+   wider than a phone. The text then ran off the right edge, and iOS Safari's text
+   autosizing enlarged the overflowing block past body size (DFK-TestOptional Fig. 6). */
 .ltx_parbox {
   text-align: left;
   margin-inline: auto;
+  max-width: 100%;
 }
 
 .ltx_tag_equation {
@@ -765,6 +769,14 @@ embed.ltx_graphics {
 
 .ltx_bibblock {
   display: inline;
+}
+
+/* A bare URL has no break opportunity, so a long one ran past a phone's right edge and
+   made the page scroll sideways (DFK-TestOptional, FK-MudInf). Linked URLs are <a>;
+   \url without a link is span.ltx_url. Breaks only where the line would overflow. */
+.ltx_bibliography a,
+.ltx_url {
+  overflow-wrap: anywhere;
 }
 
 /* "Cited by" cross-refs: muted and smaller */
