@@ -880,23 +880,35 @@
     var HARD_MIN = 0.34;
 
     function shrink(el, avail) {
+      // A tabular inside a display (an array of periods, a payoff table) takes its size
+      // from a rem rule in paper.css, not from the display, so scaling the display alone
+      // left it at full size and still over-wide (HKL_contracts_experimentation, App. C).
+      // Scale each one by the same factor as the display.
+      var tabs = el.querySelectorAll('.ltx_tabular');
       el.style.fontSize = '';
+      for (var t = 0; t < tabs.length; t++) tabs[t].style.fontSize = '';
       var base = parseFloat(getComputedStyle(el).fontSize) || 16;
       var w = el.getBoundingClientRect().width;
       if (w <= avail) return;
+      var tabBase = [];
+      for (var t2 = 0; t2 < tabs.length; t2++) tabBase.push(parseFloat(getComputedStyle(tabs[t2]).fontSize) || base);
+      function setSize(px) {
+        el.style.fontSize = px + 'px';
+        for (var k = 0; k < tabs.length; k++) tabs[k].style.fontSize = (tabBase[k] * px / base) + 'px';
+      }
       // Re-wrapping means one pass can undershoot; two are enough in practice.
       // The floor is absolute, against the original size: applying it per pass let two
       // passes compound well below it (0.47 observed against a 0.5 floor).
       var size = base;
       for (var pass = 0; pass < 2 && w > avail; pass++) {
         size = Math.max(base * MIN_SCALE, size * (avail / w));
-        el.style.fontSize = size + 'px';
+        setSize(size);
         w = el.getBoundingClientRect().width;
       }
       // Still wider than the page at the soft floor: keep going rather than lose content.
       for (var extra = 0; extra < 2 && w > avail; extra++) {
         size = Math.max(base * HARD_MIN, size * (avail / w));
-        el.style.fontSize = size + 'px';
+        setSize(size);
         w = el.getBoundingClientRect().width;
       }
     }
@@ -969,12 +981,14 @@
       // Tables first: in an align block the two cells sit side by side, so each
       // equation can fit on its own while the row does not. Scaling the table
       // shrinks everything in it together and keeps the columns aligned.
-      var tables = document.querySelectorAll('table.ltx_eqn_table');
+      // Not just table.ltx_eqn_table: LaTeXML builds a display inside a footnote from
+      // spans, and those were never fitted (KK-ConvexChoice, footnote 11).
+      var tables = document.querySelectorAll('.ltx_eqn_table');
       for (var i = 0; i < tables.length; i++) shrink(tables[i], availFor(tables[i], avail));
       // Then anything still over-wide that a table did not already cover.
       var rest = document.querySelectorAll('math, mjx-container');
       for (var j = 0; j < rest.length; j++) {
-        if (rest[j].closest && rest[j].closest('table.ltx_eqn_table')) continue;
+        if (rest[j].closest && rest[j].closest('.ltx_eqn_table')) continue;
         shrink(rest[j], availFor(rest[j], avail));
       }
     }
