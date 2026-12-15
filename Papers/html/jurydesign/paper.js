@@ -1101,6 +1101,63 @@
     });
   }
 
+  /* ── Lists holding footnotes ───────────────────────────────── */
+  /* A margin note floated inside a flex or grid list item is trapped in it (see the
+     .nk-list-notes rules in paper.css). Mark each such list for the hanging-label
+     layout, record its widest label in rem, and move each label into the start of its
+     item's first paragraph so it sits on that line's baseline. */
+  function initListNotes() {
+    var lists = new Set();
+    document.querySelectorAll('.ltx_note_outer').forEach(function (n) {
+      for (var el = n.parentElement; el; el = el.parentElement) {
+        if (el.classList.contains('ltx_item') && el.parentElement &&
+            el.parentElement.matches('ol.ltx_enumerate, ul.ltx_itemize')) {
+          var d = getComputedStyle(el).display;
+          if (d === 'flex' || d === 'grid') lists.add(el.parentElement);
+        }
+      }
+    });
+    if (!lists.size) return;
+
+    var entries = [];
+    lists.forEach(function (list) {
+      var tags = [];
+      Array.prototype.forEach.call(list.children, function (li) {
+        var tag = li.querySelector(':scope > .ltx_tag_item');
+        if (tag) tags.push({ li: li, tag: tag });
+      });
+      entries.push({ list: list, tags: tags });
+    });
+
+    function measure() {
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      entries.forEach(function (e) {
+        var w = 0;
+        e.tags.forEach(function (t) {
+          var r = document.createRange();
+          r.selectNodeContents(t.tag);
+          w = Math.max(w, r.getBoundingClientRect().width / rem);
+        });
+        e.list.style.setProperty('--nk-label-w', w.toFixed(3) + 'rem');
+      });
+    }
+    measure();
+
+    entries.forEach(function (e) {
+      e.list.classList.add('nk-list-notes');
+      e.tags.forEach(function (t) {
+        var first = t.tag.nextElementSibling;
+        var p = first && first.matches('.ltx_para') && first.firstElementChild;
+        if (p && p.matches('.ltx_p')) {
+          p.insertBefore(t.tag, p.firstChild);
+          t.tag.classList.add('nk-label-inline');
+        }
+      });
+    });
+    // Labels measured before a web font arrives would be the wrong width.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  }
+
   /* ── Fix <title> tag ───────────────────────────────────────── */
   /* LaTeXML merges \thanks into <title>. Strip everything after
      the paper title (i.e., after the first sentence/thanks text). */
@@ -1636,6 +1693,7 @@
     // Slight delay so DOM layout is stable for proof height measurement
     requestAnimationFrame(function () {
       initProofToggles();
+      initListNotes();
       initCitationTooltips();
       initRefPreviews();
       initFitMath();

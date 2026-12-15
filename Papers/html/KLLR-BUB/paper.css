@@ -560,6 +560,16 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
    inheritance regardless of source order. */
 .ltx_note_outer { font-style: normal; font-weight: normal; }
 
+/* A margin note's float is pushed out by a negative margin measured from the right edge
+   of the box it sits in. Boxes with right padding (theorem and proof boxes, 1rem; the
+   UA's 40px blockquote margin) put that edge further in, so the note landed left of the
+   column. --nk-note-inset carries that distance to the note; the nested rule covers a
+   box inside a box. */
+.ltx_theorem:not(.ltx_theorem_proof), div.nk-proof, div.ltx_proof { --nk-note-inset: 1rem; }
+:is(.ltx_theorem:not(.ltx_theorem_proof), div.nk-proof, div.ltx_proof)
+  :is(.ltx_theorem:not(.ltx_theorem_proof), div.nk-proof, div.ltx_proof) { --nk-note-inset: 2rem; }
+blockquote.ltx_quote { --nk-note-inset: 40px; }
+
 /* ── Below wide: footnotes inline below mark ─────────────────── */
 @media (max-width: 69.99rem) {
   .ltx_note_outer {
@@ -595,7 +605,7 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
     display: block;
     float: right;
     clear: right;
-    margin-right: calc(-1 * (var(--tablet-margin-note-width) + var(--tablet-margin-note-gap)));
+    margin-right: calc(-1 * (var(--tablet-margin-note-width) + var(--tablet-margin-note-gap) + var(--nk-note-inset, 0px)));
     width: var(--tablet-margin-note-width);
     font-size: 0.8rem;
     font-weight: normal;
@@ -605,10 +615,6 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
     border-left: 1px solid var(--border);
     margin-top: 0.1rem;
     margin-bottom: 1.8rem;
-  }
-
-  div.nk-proof .ltx_note_outer {
-    margin-right: calc(-1 * (var(--tablet-margin-note-width) + var(--tablet-margin-note-gap) + 1rem));
   }
 }
 
@@ -624,7 +630,7 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
     float: right;
     clear: right;
     /* push into right gutter */
-    margin-right: calc(-1 * (var(--margin-note-width) + var(--margin-note-gap)));
+    margin-right: calc(-1 * (var(--margin-note-width) + var(--margin-note-gap) + var(--nk-note-inset, 0px)));
     width: var(--margin-note-width);
     font-size: 0.8rem;
     font-weight: normal;
@@ -635,11 +641,6 @@ nav.ltx_TOC a.ltx_ref:hover        { text-decoration: underline; }
     /* prevent footnote from being drawn too far above its anchor */
     margin-top: 0.1rem;
     margin-bottom: 1.8rem;
-  }
-
-  /* proof box has padding-right:1rem; compensate so footnotes inside proofs align with those outside */
-  div.nk-proof .ltx_note_outer {
-    margin-right: calc(-1 * (var(--margin-note-width) + var(--margin-note-gap) + 1rem));
   }
 }
 
@@ -896,6 +897,41 @@ ol.ltx_enumerate > .ltx_item:has(> .ltx_theorem) > .ltx_para,
 ol.ltx_enumerate > .ltx_item:has(> .ltx_theorem) > .ltx_theorem {
   grid-column: 2;
 }
+
+/* Lists holding a footnote (class added by initListNotes in paper.js). A flex or grid
+   item is a self-contained formatting context, so a margin note floated inside one was
+   trapped there: the item grew to the note's height, leaving a blank gap, and the note's
+   clear:right could not see the margin note above it, so the two overlapped. These lists
+   become plain blocks with a hanging label instead. The JS moves each label into the start
+   of its item's first line (.nk-label-inline), where it sits on the text baseline as the
+   flex layout put it, and sets --nk-label-w to the list's widest label. The minimum and
+   gap match the flex values, including the narrow-screen ones at the end of this file. */
+.nk-list-notes { --nk-gap: 0.5rem; --nk-min: 0rem; }
+ol.nk-list-notes { --nk-min: 1.5rem; }
+@media (max-width: 69.99rem) {
+  .nk-list-notes { --nk-gap: 0.3rem; }
+  ol.nk-list-notes { --nk-min: 1.1rem; }
+}
+.nk-list-notes { --nk-lab: max(var(--nk-label-w, 0rem), var(--nk-min)); }
+/* !important: the grid rules above reach specificity (0,4,1) through :has(). */
+ol.nk-list-notes > .ltx_item,
+ul.nk-list-notes > .ltx_item {
+  display: block !important;
+  position: relative;
+  padding-left: calc(var(--nk-lab) + var(--nk-gap));
+}
+/* A flex item keeps its children's margins inside it. A sub-pixel padding does the same
+   here, so item spacing is unchanged. */
+.nk-list-notes > .ltx_item > .ltx_para { padding-block: 0.05px; }
+.nk-list-notes .ltx_tag_item.nk-label-inline {
+  display: inline-block;
+  width: var(--nk-lab);
+  margin-left: calc(-1 * (var(--nk-lab) + var(--nk-gap)));
+  margin-right: var(--nk-gap);
+  text-indent: 0;
+}
+/* Fallback for an item whose first child is not a paragraph: the label stays put. */
+.nk-list-notes > .ltx_item > .ltx_tag_item { position: absolute; left: 0; top: 0.5rem; }
 
 /* Proof label li: block (not flex) so label sits above content */
 div.nk-proof ul.ltx_itemize > .ltx_item {
